@@ -1,112 +1,205 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useCallback, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  SectionList,
+  TouchableOpacity,
+  Alert,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
+import { WorkoutStorage } from '@/lib/storage';
+import { GROUP_COLORS } from '@/constants/exercises';
+import { WorkoutEntry } from '@/types/workout';
+import SideMenu from '@/components/SideMenu';
 
-import { Collapsible } from '@/components/ui/collapsible';
-import { ExternalLink } from '@/components/external-link';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Fonts } from '@/constants/theme';
+const BG = '#0e0f12';
+const CARD = '#181a1f';
+const BORDER = '#2a2c33';
+const MUTED = '#7a7f8e';
 
-export default function TabTwoScreen() {
+type Section = {
+  title: string;
+  data: WorkoutEntry[];
+};
+
+function groupByDate(workouts: WorkoutEntry[]): Section[] {
+  const groups: Record<string, WorkoutEntry[]> = {};
+
+  workouts.forEach((w) => {
+    const dateKey = new Date(w.date).toLocaleDateString(undefined, {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+    });
+    if (!groups[dateKey]) groups[dateKey] = [];
+    groups[dateKey].push(w);
+  });
+
+  return Object.entries(groups).map(([title, data]) => ({ title, data }));
+}
+
+export default function HistoryScreen() {
+  const [workouts, setWorkouts] = useState<WorkoutEntry[]>([]);
+  const [menuVisible, setMenuVisible] = useState(false);
+
+  const loadWorkouts = async () => {
+    const data = await WorkoutStorage.getAll();
+    setWorkouts(data);
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      loadWorkouts();
+    }, [])
+  );
+
+  const handleDelete = (id: string) => {
+    Alert.alert('Delete entry', 'Remove this workout from your history?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          await WorkoutStorage.remove(id);
+          loadWorkouts();
+        },
+      },
+    ]);
+  };
+
+  const formatTime = (iso: string) =>
+    new Date(iso).toLocaleTimeString(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+  const sections = groupByDate(workouts);
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#D0D0D0', dark: '#353636' }}
-      headerImage={
-        <IconSymbol
-          size={310}
-          color="#808080"
-          name="chevron.left.forwardslash.chevron.right"
-          style={styles.headerImage}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText
-          type="title"
-          style={{
-            fontFamily: Fonts.rounded,
-          }}>
-          Explore
-        </ThemedText>
-      </ThemedView>
-      <ThemedText>This app includes example code to help you get started.</ThemedText>
-      <Collapsible title="File-based routing">
-        <ThemedText>
-          This app has two screens:{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/explore.tsx</ThemedText>
-        </ThemedText>
-        <ThemedText>
-          The layout file in <ThemedText type="defaultSemiBold">app/(tabs)/_layout.tsx</ThemedText>{' '}
-          sets up the tab navigator.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/router/introduction">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Android, iOS, and web support">
-        <ThemedText>
-          You can open this project on Android, iOS, and the web. To open the web version, press{' '}
-          <ThemedText type="defaultSemiBold">w</ThemedText> in the terminal running this project.
-        </ThemedText>
-      </Collapsible>
-      <Collapsible title="Images">
-        <ThemedText>
-          For static images, you can use the <ThemedText type="defaultSemiBold">@2x</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">@3x</ThemedText> suffixes to provide files for
-          different screen densities
-        </ThemedText>
-        <Image
-          source={require('@/assets/images/react-logo.png')}
-          style={{ width: 100, height: 100, alignSelf: 'center' }}
-        />
-        <ExternalLink href="https://reactnative.dev/docs/images">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Light and dark mode components">
-        <ThemedText>
-          This template has light and dark mode support. The{' '}
-          <ThemedText type="defaultSemiBold">useColorScheme()</ThemedText> hook lets you inspect
-          what the user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Animations">
-        <ThemedText>
-          This template includes an example of an animated component. The{' '}
-          <ThemedText type="defaultSemiBold">components/HelloWave.tsx</ThemedText> component uses
-          the powerful{' '}
-          <ThemedText type="defaultSemiBold" style={{ fontFamily: Fonts.mono }}>
-            react-native-reanimated
-          </ThemedText>{' '}
-          library to create a waving hand animation.
-        </ThemedText>
-        {Platform.select({
-          ios: (
-            <ThemedText>
-              The <ThemedText type="defaultSemiBold">components/ParallaxScrollView.tsx</ThemedText>{' '}
-              component provides a parallax effect for the header image.
-            </ThemedText>
-          ),
-        })}
-      </Collapsible>
-    </ParallaxScrollView>
+    <View style={styles.container}>
+      <View style={styles.headerRow}>
+        <TouchableOpacity onPress={() => setMenuVisible(true)} style={styles.menuButton}>
+          <Ionicons name="menu" size={22} color="#fff" />
+        </TouchableOpacity>
+        <Text style={styles.dateLabel}>
+          {new Date().toLocaleDateString(undefined, {
+            weekday: 'long',
+            month: 'short',
+            day: 'numeric',
+          }).toUpperCase()}
+        </Text>
+      </View>
+      <Text style={styles.title}>History</Text>
+      <Text style={styles.subtitle}>
+        {workouts.length} workout{workouts.length !== 1 ? 's' : ''} logged
+      </Text>
+
+      <SectionList
+        sections={sections}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.list}
+        ListEmptyComponent={
+          <View style={styles.emptyWrap}>
+            <Ionicons name="barbell-outline" size={40} color={BORDER} />
+            <Text style={styles.empty}>
+              No workouts logged yet.{'\n'}Go to Log Workout to add one!
+            </Text>
+          </View>
+        }
+        renderSectionHeader={({ section }) => (
+          <Text style={styles.sectionHeader}>{section.title}</Text>
+        )}
+        renderItem={({ item }) => (
+          <TouchableOpacity
+            style={styles.card}
+            onLongPress={() => handleDelete(item.id)}
+          >
+            <View
+              style={[styles.groupBar, { backgroundColor: GROUP_COLORS[item.group] }]}
+            />
+            <View style={styles.cardContent}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.exercise}>{item.exercise}</Text>
+                <Text style={styles.time}>{formatTime(item.date)}</Text>
+              </View>
+              <Text style={styles.details}>
+                {item.sets} sets × {item.reps} reps
+                {item.weight !== '0' ? `  •  ${item.weight} kg` : ''}
+              </Text>
+              <Text style={styles.groupLabel}>{item.group}</Text>
+            </View>
+          </TouchableOpacity>
+        )}
+      />
+
+      <SideMenu visible={menuVisible} onClose={() => setMenuVisible(false)} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  headerImage: {
-    color: '#808080',
-    bottom: -90,
-    left: -35,
-    position: 'absolute',
+  container: {
+    flex: 1,
+    paddingTop: 60,
+    paddingHorizontal: 20,
+    backgroundColor: BG,
   },
-  titleContainer: {
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
+  menuButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: CARD,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dateLabel: {
+    fontSize: 11,
+    color: MUTED,
+    letterSpacing: 1.5,
+    fontFamily: 'Courier',
+  },
+  title: { fontSize: 28, fontWeight: 'bold', color: '#fff', marginTop: 8 },
+  subtitle: { fontSize: 14, color: MUTED, marginBottom: 16, marginTop: 4 },
+  list: { paddingBottom: 40 },
+  sectionHeader: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: MUTED,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    marginTop: 16,
+    marginBottom: 8,
+    fontFamily: 'Courier',
+  },
+  emptyWrap: { alignItems: 'center', marginTop: 60 },
+  empty: {
+    textAlign: 'center',
+    color: MUTED,
+    marginTop: 12,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  card: {
     flexDirection: 'row',
-    gap: 8,
+    backgroundColor: CARD,
+    borderRadius: 12,
+    marginBottom: 10,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: BORDER,
   },
+  groupBar: { width: 5 },
+  cardContent: { flex: 1, padding: 14 },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  exercise: { fontSize: 16, fontWeight: '600', color: '#fff' },
+  time: { fontSize: 12, color: MUTED, fontFamily: 'Courier' },
+  details: { fontSize: 14, color: '#ccc', marginTop: 2 },
+  groupLabel: { fontSize: 12, color: MUTED, marginTop: 4 },
 });

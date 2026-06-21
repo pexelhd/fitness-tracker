@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "fitness-tracker",
+    "name": "Fitness",
     "slug": "fitness-tracker",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -43,6 +43,18 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "ebbbe320-5252-4e2b-a4a4-c14be2439327"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/ebbbe320-5252-4e2b-a4a4-c14be2439327"
     }
   }
 }
