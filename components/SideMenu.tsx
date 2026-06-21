@@ -2,6 +2,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Modal, Pressable } from 'reac
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '@/lib/theme-context';
+import { useAuth } from '@/lib/auth-context';
 
 const BG = '#0e0f12';
 const BORDER = '#2a2c33';
@@ -30,6 +31,7 @@ export default function SideMenu({
 }) {
   const router = useRouter();
   const { accent } = useTheme();
+  const { user } = useAuth();
 
   const handleNavigate = (route: string) => {
     onClose();
@@ -70,8 +72,8 @@ export default function SideMenu({
             <Ionicons name="person" size={16} color={accent} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.userName}>Peter Justine Canico</Text>
-            <Text style={styles.userTag}>PRO</Text>
+            <Text style={styles.userName}>{user?.name ?? 'Guest'}</Text>
+            <Text style={styles.userTag}>{user?.isPremium ? 'PREMIUM' : 'FREE'}</Text>
           </View>
           <TouchableOpacity onPress={() => handleNavigate('/settings')}>
             <Ionicons name="settings-outline" size={18} color={MUTED} />

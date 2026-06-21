@@ -1,11 +1,12 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const AUTH_KEY = 'auth_user';
+import { Alert } from 'react-native';
+import { authApi, hasSession, ApiError } from '@/lib/api';
 
 type User = {
   name: string;
   email: string;
+  isPremium: boolean;
+  createdAt?: string;
 };
 
 type AuthContextType = {
@@ -29,29 +30,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    AsyncStorage.getItem(AUTH_KEY).then((stored) => {
-      if (stored) setUser(JSON.parse(stored));
-      setIsLoading(false);
-    });
+    (async () => {
+      try {
+        const loggedIn = await hasSession();
+        if (loggedIn) {
+          const current = await authApi.getCurrentUser();
+          setUser({ name: current.name, email: current.email, isPremium: current.isPremium, createdAt: current.createdAt });
+        }
+      } catch {
+        // stored token was invalid/expired and refresh failed — treat as logged out
+        setUser(null);
+      } finally {
+        setIsLoading(false);
+      }
+    })();
   }, []);
 
-  const login = async (email: string, _password: string, remember: boolean) => {
-    const newUser: User = { name: 'Peter Justine Canico', email };
-    setUser(newUser);
-    if (remember) {
-      await AsyncStorage.setItem(AUTH_KEY, JSON.stringify(newUser));
+  const login = async (email: string, password: string, _remember: boolean) => {
+    try {
+      const loggedInUser = await authApi.login(email, password);
+      setUser({ name: loggedInUser.name, email: loggedInUser.email, isPremium: loggedInUser.isPremium, createdAt: loggedInUser.createdAt });
+    } catch (err) {
+      const message =
+        err instanceof ApiError ? err.message : 'Something went wrong. Please try again.';
+      Alert.alert('Login failed', message);
+      throw err;
     }
   };
 
-  const signup = async (name: string, email: string, _password: string) => {
-    const newUser: User = { name, email };
-    setUser(newUser);
-    await AsyncStorage.setItem(AUTH_KEY, JSON.stringify(newUser));
+  const signup = async (name: string, email: string, password: string) => {
+    try {
+      const newUser = await authApi.signup(email, password, name);
+      setUser({ name: newUser.name, email: newUser.email, isPremium: newUser.isPremium, createdAt: newUser.createdAt });
+    } catch (err) {
+      const message =
+        err instanceof ApiError ? err.message : 'Something went wrong. Please try again.';
+      Alert.alert('Sign up failed', message);
+      throw err;
+    }
   };
 
   const logout = async () => {
+    await authApi.logout();
     setUser(null);
-    await AsyncStorage.removeItem(AUTH_KEY);
   };
 
   return (

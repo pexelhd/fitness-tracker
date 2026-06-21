@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
+import { useAudioPlayer } from 'expo-audio';
 import { useTheme } from '@/lib/theme-context';
 
 function formatTime(totalSeconds: number) {
@@ -29,6 +30,17 @@ export default function RestTimer({
   const [currentSet, setCurrentSet] = useState(1);
   const [done, setDone] = useState(false);
 
+  const player = useAudioPlayer(require('@/assets/sounds/beep.wav'));
+
+  const playBeep = () => {
+    try {
+      player.seekTo(0);
+      player.play();
+    } catch {
+      // audio playback isn't critical to the timer's function — fail silently
+    }
+  };
+
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const currentSetRef = useRef(1);
   const totalSetsRef = useRef(totalSets);
@@ -49,6 +61,7 @@ export default function RestTimer({
       intervalRef.current = setInterval(() => {
         setSecondsLeft((prev) => {
           if (prev <= 1) {
+            playBeep();
             if (currentSetRef.current >= totalSetsRef.current) {
               clearInterval(intervalRef.current!);
               setRunning(false);

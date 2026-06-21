@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,15 +10,17 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { WorkoutStorage } from '@/lib/storage';
-import { EXERCISES, GROUP_COLORS } from '@/constants/exercises';
-import { Exercise, WorkoutEntry } from '@/types/workout';
+import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
+import { WorkoutStorage, ExerciseStorage } from '@/lib/storage';
+import { GROUP_COLORS } from '@/constants/exercises';
+import { Exercise, WorkoutEntry, SetInput } from '@/types/workout';
 import SideMenu from '@/components/SideMenu';
 import RestTimer from '@/components/RestTimer';
 import { useTheme } from '@/lib/theme-context';
+import CalendarModal from '@/components/CalendarModal';
 
 const MUTED = '#7a7f8e';
 
@@ -26,54 +28,95 @@ export default function LogWorkoutScreen() {
   const router = useRouter();
   const { accent } = useTheme();
   const params = useLocalSearchParams<{ exercise?: string }>();
+
+  const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [loadingExercises, setLoadingExercises] = useState(true);
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
   const [pickerVisible, setPickerVisible] = useState(false);
   const [menuVisible, setMenuVisible] = useState(false);
-  const [sets, setSets] = useState('');
-  const [reps, setReps] = useState('');
-  const [weight, setWeight] = useState('');
+  const [calendarVisible, setCalendarVisible] = useState(false);
+  const [sets, setSets] = useState<SetInput[]>([{ reps: '', weight: '' }]);
   const [timerStarted, setTimerStarted] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const loadExercises = useCallback(async () => {
+    try {
+      setLoadingExercises(true);
+      const list = await ExerciseStorage.getAll();
+      setExercises(list);
+    } catch {
+      Alert.alert('Error', 'Could not load exercises. Check your connection.');
+    } finally {
+      setLoadingExercises(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadExercises();
+    }, [loadExercises])
+  );
 
   useEffect(() => {
-    if (params.exercise) {
-      const match = EXERCISES.find((e) => e.name === params.exercise);
+    if (params.exercise && exercises.length > 0) {
+      const match = exercises.find((e) => e.name === params.exercise);
       if (match) {
         setSelectedExercise(match);
         router.setParams({ exercise: undefined });
       }
     }
-  }, [params.exercise]);
+  }, [params.exercise, exercises]);
+
+  const updateSet = (index: number, field: keyof SetInput, value: string) => {
+    setSets((prev) => prev.map((s, i) => (i === index ? { ...s, [field]: value } : s)));
+  };
+
+  const addSet = () => {
+    setSets((prev) => {
+      const last = prev[prev.length - 1];
+      return [...prev, { reps: last?.reps ?? '', weight: last?.weight ?? '' }];
+    });
+  };
+
+  const removeSet = (index: number) => {
+    setSets((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== index) : prev));
+  };
 
   const handleSave = async () => {
-    if (!selectedExercise || !sets.trim() || !reps.trim()) {
-      Alert.alert('Missing info', 'Please choose an exercise and fill in sets and reps.');
+    if (!selectedExercise) {
+      Alert.alert('Missing info', 'Please choose an exercise.');
+      return;
+    }
+    const incomplete = sets.some((s) => !s.reps.trim());
+    if (incomplete) {
+      Alert.alert('Missing info', 'Please fill in reps for every set.');
       return;
     }
 
     const entry: WorkoutEntry = {
       id: Date.now().toString(),
       exercise: selectedExercise.name,
+      exerciseId: selectedExercise.id,
       group: selectedExercise.group,
-      sets: sets.trim(),
-      reps: reps.trim(),
-      weight: weight.trim() || '0',
+      sets: sets.map((s) => ({ reps: s.reps.trim(), weight: s.weight.trim() || '0' })),
       date: new Date().toISOString(),
     };
 
+    setSaving(true);
     try {
       await WorkoutStorage.add(entry);
       setSelectedExercise(null);
-      setSets('');
-      setReps('');
-      setWeight('');
+      setSets([{ reps: '', weight: '' }]);
       setTimerStarted(false);
       Alert.alert('Saved!', `${entry.exercise} logged successfully.`);
     } catch {
       Alert.alert('Error', 'Could not save workout. Please try again.');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const totalSets = Math.max(parseInt(sets || '1', 10) || 1, 1);
+  const totalSets = Math.max(sets.length, 1);
 
   return (
     <KeyboardAvoidingView
@@ -88,16 +131,18 @@ export default function LogWorkoutScreen() {
           >
             <Ionicons name="menu" size={22} color="#fff" />
           </TouchableOpacity>
-          <Text className="text-[11px] text-muted tracking-widest">
-            {new Date().toLocaleDateString(undefined, {
-              weekday: 'long',
-              month: 'short',
-              day: 'numeric',
-            }).toUpperCase()}
-          </Text>
+          <TouchableOpacity onPress={() => setCalendarVisible(true)}>
+            <Text className="text-[11px] text-muted tracking-widest">
+              {new Date().toLocaleDateString(undefined, {
+                weekday: 'long',
+                month: 'short',
+                day: 'numeric',
+              }).toUpperCase()}
+            </Text>
+          </TouchableOpacity>
         </View>
         <Text className="text-3xl font-bold text-white">Log Workout</Text>
-        <Text className="text-sm text-muted mb-6 mt-1">Pick an exercise and track your sets</Text>
+        <Text className="text-sm text-muted mb-6 mt-1">Pick an exercise and track each set</Text>
 
         <View pointerEvents={timerStarted ? 'none' : 'auto'} style={{ opacity: timerStarted ? 0.35 : 1 }}>
           <View className="mb-4">
@@ -121,50 +166,60 @@ export default function LogWorkoutScreen() {
             </TouchableOpacity>
           </View>
 
-          <View className="flex-row gap-3">
-            <View className="flex-1 mb-4">
-              <Text className="text-[11px] font-semibold text-muted mb-2 tracking-wider">SETS</Text>
-              <TextInput
-                className="border border-border rounded-xl px-4 py-3 text-base bg-card text-white"
-                placeholder="3"
-                placeholderTextColor={MUTED}
-                keyboardType="numeric"
-                value={sets}
-                onChangeText={setSets}
-                editable={!timerStarted}
-              />
+          <View className="mb-2">
+            <View className="flex-row justify-between items-center mb-2">
+              <Text className="text-[11px] font-semibold text-muted tracking-wider">SETS</Text>
+              <TouchableOpacity
+                onPress={addSet}
+                className="flex-row items-center gap-1 px-2.5 py-1 rounded-lg"
+                style={{ backgroundColor: accent + '20' }}
+              >
+                <Ionicons name="add" size={14} color={accent} />
+                <Text className="text-xs font-semibold" style={{ color: accent }}>Add Set</Text>
+              </TouchableOpacity>
             </View>
-            <View className="flex-1 mb-4">
-              <Text className="text-[11px] font-semibold text-muted mb-2 tracking-wider">REPS</Text>
-              <TextInput
-                className="border border-border rounded-xl px-4 py-3 text-base bg-card text-white"
-                placeholder="10"
-                placeholderTextColor={MUTED}
-                keyboardType="numeric"
-                value={reps}
-                onChangeText={setReps}
-                editable={!timerStarted}
-              />
-            </View>
-          </View>
 
-          <View className="mb-4">
-            <Text className="text-[11px] font-semibold text-muted mb-2 tracking-wider">
-              WEIGHT (KG) — OPTIONAL
-            </Text>
-            <TextInput
-              className="border border-border rounded-xl px-4 py-3 text-base bg-card text-white"
-              placeholder="20"
-              placeholderTextColor={MUTED}
-              keyboardType="numeric"
-              value={weight}
-              onChangeText={setWeight}
-              editable={!timerStarted}
-            />
+            {sets.map((set, index) => (
+              <View key={index} className="flex-row items-center gap-2 mb-2.5">
+                <View className="w-7 h-10 items-center justify-center">
+                  <Text className="text-muted text-xs font-bold">{index + 1}</Text>
+                </View>
+                <View className="flex-1">
+                  <TextInput
+                    className="border border-border rounded-xl px-3 py-3 text-sm bg-card text-white"
+                    placeholder="Reps"
+                    placeholderTextColor={MUTED}
+                    keyboardType="numeric"
+                    value={set.reps}
+                    onChangeText={(v) => updateSet(index, 'reps', v)}
+                    editable={!timerStarted}
+                  />
+                </View>
+                <View className="flex-1">
+                  <TextInput
+                    className="border border-border rounded-xl px-3 py-3 text-sm bg-card text-white"
+                    placeholder="Weight (kg)"
+                    placeholderTextColor={MUTED}
+                    keyboardType="numeric"
+                    value={set.weight}
+                    onChangeText={(v) => updateSet(index, 'weight', v)}
+                    editable={!timerStarted}
+                  />
+                </View>
+                <TouchableOpacity
+                  onPress={() => removeSet(index)}
+                  disabled={sets.length <= 1 || timerStarted}
+                  className="w-9 h-9 items-center justify-center"
+                  style={{ opacity: sets.length <= 1 ? 0.3 : 1 }}
+                >
+                  <Ionicons name="close-circle" size={20} color={MUTED} />
+                </TouchableOpacity>
+              </View>
+            ))}
           </View>
         </View>
 
-        {selectedExercise && sets.trim() && (
+        {selectedExercise && sets.length > 0 && (
           <View className="bg-card border border-border rounded-2xl py-6 mb-4 items-center">
             <RestTimer
               totalSets={totalSets}
@@ -177,11 +232,18 @@ export default function LogWorkoutScreen() {
 
         <TouchableOpacity
           className="rounded-xl py-4 items-center mt-1 flex-row justify-center gap-2"
-          style={{ backgroundColor: accent }}
+          style={{ backgroundColor: accent, opacity: saving ? 0.6 : 1 }}
           onPress={handleSave}
+          disabled={saving}
         >
-          <Ionicons name="checkmark-circle" size={20} color="#0e0f12" />
-          <Text className="text-bg text-base font-bold">Save Workout</Text>
+          {saving ? (
+            <ActivityIndicator color="#0e0f12" />
+          ) : (
+            <>
+              <Ionicons name="checkmark-circle" size={20} color="#0e0f12" />
+              <Text className="text-bg text-base font-bold">Save Workout</Text>
+            </>
+          )}
         </TouchableOpacity>
       </ScrollView>
 
@@ -198,32 +260,39 @@ export default function LogWorkoutScreen() {
               <Ionicons name="close" size={26} color="#fff" />
             </TouchableOpacity>
           </View>
-          <FlatList
-            data={EXERCISES}
-            keyExtractor={(item) => item.name}
-            renderItem={({ item }) => (
-              <TouchableOpacity
-                className="flex-row items-center gap-3 px-5 py-4 border-b border-border"
-                onPress={() => {
-                  setSelectedExercise(item);
-                  setPickerVisible(false);
-                }}
-              >
-                <View
-                  className="w-2.5 h-2.5 rounded-full"
-                  style={{ backgroundColor: GROUP_COLORS[item.group] }}
-                />
-                <View>
-                  <Text className="text-base font-medium text-white">{item.name}</Text>
-                  <Text className="text-[13px] text-muted mt-0.5">{item.group}</Text>
-                </View>
-              </TouchableOpacity>
-            )}
-          />
+          {loadingExercises ? (
+            <View className="flex-1 items-center justify-center">
+              <ActivityIndicator color={accent} />
+            </View>
+          ) : (
+            <FlatList
+              data={exercises}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  className="flex-row items-center gap-3 px-5 py-4 border-b border-border"
+                  onPress={() => {
+                    setSelectedExercise(item);
+                    setPickerVisible(false);
+                  }}
+                >
+                  <View
+                    className="w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: GROUP_COLORS[item.group] }}
+                  />
+                  <View>
+                    <Text className="text-base font-medium text-white">{item.name}</Text>
+                    <Text className="text-[13px] text-muted mt-0.5">{item.group}</Text>
+                  </View>
+                </TouchableOpacity>
+              )}
+            />
+          )}
         </View>
       </Modal>
 
       <SideMenu visible={menuVisible} onClose={() => setMenuVisible(false)} />
+      <CalendarModal visible={calendarVisible} onClose={() => setCalendarVisible(false)} />
     </KeyboardAvoidingView>
   );
 }

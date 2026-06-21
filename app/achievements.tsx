@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { WorkoutStorage } from '@/lib/storage';
@@ -34,15 +34,34 @@ export default function AchievementsScreen() {
   const router = useRouter();
   const { accent } = useTheme();
   const [workouts, setWorkouts] = useState<WorkoutEntry[]>([]);
+  const [loading, setLoading] = useState(true);
   const [menuVisible, setMenuVisible] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
-      WorkoutStorage.getAll().then(setWorkouts);
+      (async () => {
+        try {
+          setLoading(true);
+          const data = await WorkoutStorage.getAll();
+          setWorkouts(data);
+        } catch {
+          Alert.alert('Error', 'Could not load achievements. Check your connection.');
+        } finally {
+          setLoading(false);
+        }
+      })();
     }, [])
   );
 
   const unlockedCount = badges.filter((b) => b.unlocked(workouts)).length;
+
+  if (loading) {
+    return (
+      <View className="flex-1 bg-bg items-center justify-center">
+        <ActivityIndicator color={accent} />
+      </View>
+    );
+  }
 
   return (
     <ScrollView className="flex-1 bg-bg" contentContainerClassName="pt-16 px-5 pb-16">

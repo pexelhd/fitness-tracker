@@ -1,25 +1,6 @@
-import { Exercise } from '@/types/workout';
-
-export const EXERCISES: Exercise[] = [
-  { name: 'Bench Press', group: 'Chest' },
-  { name: 'Push Up', group: 'Chest' },
-  { name: 'Incline Dumbbell Press', group: 'Chest' },
-  { name: 'Pull Up', group: 'Back' },
-  { name: 'Deadlift', group: 'Back' },
-  { name: 'Bent Over Row', group: 'Back' },
-  { name: 'Squat', group: 'Legs' },
-  { name: 'Lunges', group: 'Legs' },
-  { name: 'Leg Press', group: 'Legs' },
-  { name: 'Overhead Press', group: 'Shoulders' },
-  { name: 'Lateral Raise', group: 'Shoulders' },
-  { name: 'Bicep Curl', group: 'Arms' },
-  { name: 'Tricep Dip', group: 'Arms' },
-  { name: 'Plank', group: 'Core' },
-  { name: 'Crunches', group: 'Core' },
-  { name: 'Running', group: 'Cardio' },
-  { name: 'Walking', group: 'Cardio' },
-  { name: 'Cycling', group: 'Cardio' },
-];
+// Static exercise list removed — exercises now come from the backend
+// (see lib/storage.ts ExerciseStorage). This file now only keeps the
+// color mapping used for muscle-group badges throughout the UI.
 
 export const GROUP_COLORS: Record<string, string> = {
   Chest: '#ef4444',

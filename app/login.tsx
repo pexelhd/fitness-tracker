@@ -30,8 +30,13 @@ export default function LoginScreen() {
       return;
     }
     setLoading(true);
-    await login(email.trim(), password, remember);
-    setLoading(false);
+    try {
+      await login(email.trim(), password, remember);
+    } catch {
+      // error already shown via Alert in auth-context
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

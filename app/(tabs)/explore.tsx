@@ -6,6 +6,7 @@ import {
   SectionList,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -13,6 +14,7 @@ import { WorkoutStorage } from '@/lib/storage';
 import { GROUP_COLORS } from '@/constants/exercises';
 import { WorkoutEntry } from '@/types/workout';
 import SideMenu from '@/components/SideMenu';
+import CalendarModal from '@/components/CalendarModal';
 
 const BG = '#0e0f12';
 const CARD = '#181a1f';
@@ -40,19 +42,44 @@ function groupByDate(workouts: WorkoutEntry[]): Section[] {
   return Object.entries(groups).map(([title, data]) => ({ title, data }));
 }
 
+function summarizeSets(entry: WorkoutEntry): string {
+  const count = entry.sets.length;
+  const allSameReps = entry.sets.every((s) => s.reps === entry.sets[0].reps);
+  const allSameWeight = entry.sets.every((s) => s.weight === entry.sets[0].weight);
+
+  if (allSameReps && allSameWeight) {
+    const w = entry.sets[0]?.weight ?? '0';
+    return `${count} set${count !== 1 ? 's' : ''} × ${entry.sets[0]?.reps ?? 0} reps${w !== '0' ? `  •  ${w} kg` : ''}`;
+  }
+
+  // Mixed sets — show each one compactly
+  return entry.sets
+    .map((s) => (s.weight !== '0' ? `${s.reps}×${s.weight}kg` : `${s.reps} reps`))
+    .join(', ');
+}
+
 export default function HistoryScreen() {
   const [workouts, setWorkouts] = useState<WorkoutEntry[]>([]);
+  const [loading, setLoading] = useState(true);
   const [menuVisible, setMenuVisible] = useState(false);
+  const [calendarVisible, setCalendarVisible] = useState(false);
 
-  const loadWorkouts = async () => {
-    const data = await WorkoutStorage.getAll();
-    setWorkouts(data);
-  };
+  const loadWorkouts = useCallback(async () => {
+    try {
+      setLoading(true);
+      const data = await WorkoutStorage.getAll();
+      setWorkouts(data);
+    } catch {
+      Alert.alert('Error', 'Could not load workout history. Check your connection.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
       loadWorkouts();
-    }, [])
+    }, [loadWorkouts])
   );
 
   const handleDelete = (id: string) => {
@@ -62,8 +89,12 @@ export default function HistoryScreen() {
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
-          await WorkoutStorage.remove(id);
-          loadWorkouts();
+          try {
+            await WorkoutStorage.remove(id);
+            loadWorkouts();
+          } catch {
+            Alert.alert('Error', 'Could not delete this workout. Please try again.');
+          }
         },
       },
     ]);
@@ -83,58 +114,64 @@ export default function HistoryScreen() {
         <TouchableOpacity onPress={() => setMenuVisible(true)} style={styles.menuButton}>
           <Ionicons name="menu" size={22} color="#fff" />
         </TouchableOpacity>
-        <Text style={styles.dateLabel}>
-          {new Date().toLocaleDateString(undefined, {
-            weekday: 'long',
-            month: 'short',
-            day: 'numeric',
-          }).toUpperCase()}
-        </Text>
+        <TouchableOpacity onPress={() => setCalendarVisible(true)}>
+          <Text style={styles.dateLabel}>
+            {new Date().toLocaleDateString(undefined, {
+              weekday: 'long',
+              month: 'short',
+              day: 'numeric',
+            }).toUpperCase()}
+          </Text>
+        </TouchableOpacity>
       </View>
       <Text style={styles.title}>History</Text>
       <Text style={styles.subtitle}>
         {workouts.length} workout{workouts.length !== 1 ? 's' : ''} logged
       </Text>
 
-      <SectionList
-        sections={sections}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          <View style={styles.emptyWrap}>
-            <Ionicons name="barbell-outline" size={40} color={BORDER} />
-            <Text style={styles.empty}>
-              No workouts logged yet.{'\n'}Go to Log Workout to add one!
-            </Text>
-          </View>
-        }
-        renderSectionHeader={({ section }) => (
-          <Text style={styles.sectionHeader}>{section.title}</Text>
-        )}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            style={styles.card}
-            onLongPress={() => handleDelete(item.id)}
-          >
-            <View
-              style={[styles.groupBar, { backgroundColor: GROUP_COLORS[item.group] }]}
-            />
-            <View style={styles.cardContent}>
-              <View style={styles.cardHeader}>
-                <Text style={styles.exercise}>{item.exercise}</Text>
-                <Text style={styles.time}>{formatTime(item.date)}</Text>
-              </View>
-              <Text style={styles.details}>
-                {item.sets} sets × {item.reps} reps
-                {item.weight !== '0' ? `  •  ${item.weight} kg` : ''}
+      {loading ? (
+        <View style={styles.emptyWrap}>
+          <ActivityIndicator color={MUTED} />
+        </View>
+      ) : (
+        <SectionList
+          sections={sections}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.list}
+          ListEmptyComponent={
+            <View style={styles.emptyWrap}>
+              <Ionicons name="barbell-outline" size={40} color={BORDER} />
+              <Text style={styles.empty}>
+                No workouts logged yet.{'\n'}Go to Log Workout to add one!
               </Text>
-              <Text style={styles.groupLabel}>{item.group}</Text>
             </View>
-          </TouchableOpacity>
-        )}
-      />
+          }
+          renderSectionHeader={({ section }) => (
+            <Text style={styles.sectionHeader}>{section.title}</Text>
+          )}
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              style={styles.card}
+              onLongPress={() => handleDelete(item.id)}
+            >
+              <View
+                style={[styles.groupBar, { backgroundColor: GROUP_COLORS[item.group] }]}
+              />
+              <View style={styles.cardContent}>
+                <View style={styles.cardHeader}>
+                  <Text style={styles.exercise}>{item.exercise}</Text>
+                  <Text style={styles.time}>{formatTime(item.date)}</Text>
+                </View>
+                <Text style={styles.details}>{summarizeSets(item)}</Text>
+                <Text style={styles.groupLabel}>{item.group}</Text>
+              </View>
+            </TouchableOpacity>
+          )}
+        />
+      )}
 
       <SideMenu visible={menuVisible} onClose={() => setMenuVisible(false)} />
+      <CalendarModal visible={calendarVisible} onClose={() => setCalendarVisible(false)} />
     </View>
   );
 }

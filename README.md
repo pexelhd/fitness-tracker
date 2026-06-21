@@ -1,50 +1,70 @@
-# Welcome to your Expo app 👋
+# Fitness Tracker
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A full-stack fitness tracking mobile app built with React Native (Expo) and a real Express + PostgreSQL backend. Log workouts set-by-set, track progress over time, and unlock achievements as you build consistency.
 
-## Get started
+Companion backend: [fitness-tracker-api](https://github.com/pexelhd/fitness-tracker-api)
 
-1. Install dependencies
+## Features
 
-   ```bash
-   npm install
-   ```
+- **Authentication** — secure signup/login with JWT access + refresh tokens
+- **Log Workout** — pick an exercise, log individual sets with reps/weight, and use a built-in rest timer with audio cues between sets
+- **History** — chronological log of every workout, grouped by date
+- **Stats** — total workouts, weekly activity, total volume lifted, and muscle-group breakdown
+- **Progress** — streak tracking and weekly consistency charts
+- **Exercises** — browse and filter exercises by muscle group, pulled live from the backend
+- **Achievements** — unlockable milestone badges based on training consistency
+- **Settings** — customizable accent color theming
+- **Profile** — real account details, member-since date, and premium status
 
-2. Start the app
+## Tech Stack
 
-   ```bash
-   npx expo start
-   ```
+- **Expo Router** + **TypeScript** — file-based navigation, type safety
+- **NativeWind** (Tailwind for React Native) — styling
+- **expo-audio** — rest timer sound cues
+- **expo-secure-store** — secure JWT token storage
+- A real **Express + Prisma + PostgreSQL** backend (see [fitness-tracker-api](https://github.com/pexelhd/fitness-tracker-api)) — no mock data, no AsyncStorage; every workout, exercise, and achievement is persisted to a real database
 
-In the output, you'll find options to open the app in a
+## Screenshots
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+| | | |
+|---|---|---|
+| ![Log Workout](screenshots/logworkout.jpg) | ![History](screenshots/history.jpg) | ![Stats](screenshots/stats.jpg) |
+| Log Workout | History | Stats |
+| ![Progress](screenshots/progress.jpg) | ![Exercises](screenshots/exercises.jpg) | ![Achievements](screenshots/achievements.jpg) |
+| Progress | Exercises | Achievements |
+| ![Profile](screenshots/profile.jpg) | ![Settings](screenshots/settings.jpg) | ![Menu](screenshots/menusidebar.jpg) |
+| Profile | Settings | Side Menu |
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Getting Started
 
-## Get a fresh project
-
-When you're ready, run:
+### 1. Install dependencies
 
 ```bash
-npm run reset-project
+npm install
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+### 2. Set up the backend
 
-## Learn more
+This app requires the [fitness-tracker-api](https://github.com/pexelhd/fitness-tracker-api) backend running and reachable. Follow that repo's README to get it running locally or deployed.
 
-To learn more about developing your project with Expo, look at the following resources:
+### 3. Configure the API URL
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+cp .env.example .env
+```
 
-## Join the community
+Edit `.env` and set `EXPO_PUBLIC_API_URL` to your backend's URL (e.g. `http://YOUR_LAN_IP:4000/api` for local development on a physical device, or your deployed backend URL).
 
-Join our community of developers creating universal apps.
+### 4. Run the app
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```bash
+npx expo start
+```
+
+Scan the QR code with [Expo Go](https://expo.dev/go) on your phone, or press `w` for web / `a` for Android emulator / `i` for iOS simulator.
+
+## Architecture Notes
+
+- All data access goes through a thin storage abstraction (`lib/storage.ts`), which calls the real backend API (`lib/api/`) rather than touching `fetch` directly in components — this keeps screens simple and makes the API layer easy to test or swap.
+- Auth tokens are stored in `expo-secure-store` (not AsyncStorage), with automatic refresh-on-expiry handled transparently by the API client.
+- Workouts are stored with full per-set detail (reps and weight per individual set, not just a count) — the data model matches what real lifting-tracker apps use.

@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { WorkoutStorage } from '@/lib/storage';
 import { GROUP_COLORS } from '@/constants/exercises';
 import { WorkoutEntry, MuscleGroup } from '@/types/workout';
 import SideMenu from '@/components/SideMenu';
+import CalendarModal from '@/components/CalendarModal';
 import { useTheme } from '@/lib/theme-context';
 
 const BORDER = '#2a2c33';
@@ -37,17 +38,26 @@ function getLast7DaysCounts(workouts: WorkoutEntry[]) {
 export default function StatsScreen() {
   const { accent } = useTheme();
   const [workouts, setWorkouts] = useState<WorkoutEntry[]>([]);
+  const [loading, setLoading] = useState(true);
   const [menuVisible, setMenuVisible] = useState(false);
+  const [calendarVisible, setCalendarVisible] = useState(false);
 
-  const load = async () => {
-    const data = await WorkoutStorage.getAll();
-    setWorkouts(data);
-  };
+  const load = useCallback(async () => {
+    try {
+      setLoading(true);
+      const data = await WorkoutStorage.getAll();
+      setWorkouts(data);
+    } catch {
+      Alert.alert('Error', 'Could not load stats. Check your connection.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [])
+    }, [load])
   );
 
   const total = workouts.length;
@@ -64,6 +74,19 @@ export default function StatsScreen() {
   const weekData = getLast7DaysCounts(workouts);
   const maxDayCount = Math.max(...weekData.map((d) => d.count), 1);
 
+  const totalVolume = workouts.reduce(
+    (sum, w) => sum + w.sets.reduce((s, set) => s + (parseFloat(set.reps) || 0) * (parseFloat(set.weight) || 0), 0),
+    0
+  );
+
+  if (loading) {
+    return (
+      <View className="flex-1 bg-bg items-center justify-center">
+        <ActivityIndicator color={accent} />
+      </View>
+    );
+  }
+
   return (
     <ScrollView className="flex-1 bg-bg" contentContainerClassName="p-5 pt-16 pb-16">
       <View className="flex-row items-center gap-3 mb-1">
@@ -73,13 +96,15 @@ export default function StatsScreen() {
         >
           <Ionicons name="menu" size={22} color="#fff" />
         </TouchableOpacity>
-        <Text className="text-[11px] text-muted tracking-widest">
-          {new Date().toLocaleDateString(undefined, {
-            weekday: 'long',
-            month: 'short',
-            day: 'numeric',
-          }).toUpperCase()}
-        </Text>
+        <TouchableOpacity onPress={() => setCalendarVisible(true)}>
+          <Text className="text-[11px] text-muted tracking-widest">
+            {new Date().toLocaleDateString(undefined, {
+              weekday: 'long',
+              month: 'short',
+              day: 'numeric',
+            }).toUpperCase()}
+          </Text>
+        </TouchableOpacity>
       </View>
       <Text className="text-2xl font-bold text-white mb-5 mt-2">Your Stats</Text>
 
@@ -105,6 +130,17 @@ export default function StatsScreen() {
           <Text className="text-3xl font-bold text-white">{thisWeek}</Text>
           <Text className="text-[11px] text-muted mt-0.5">logged</Text>
         </View>
+      </View>
+
+      <View className="bg-card rounded-2xl p-4 border border-border mb-3">
+        <View className="flex-row justify-between items-center mb-1">
+          <Text className="text-[10px] text-muted tracking-wider">TOTAL VOLUME</Text>
+          <View className="w-6.5 h-6.5 rounded-lg items-center justify-center" style={{ backgroundColor: '#22c55e20' }}>
+            <Ionicons name="trending-up" size={13} color="#22c55e" />
+          </View>
+        </View>
+        <Text className="text-3xl font-bold text-white">{totalVolume.toLocaleString()}</Text>
+        <Text className="text-[11px] text-muted mt-0.5">kg lifted (reps × weight)</Text>
       </View>
 
       <View className="bg-card rounded-2xl p-[18px] border border-border mb-4">
@@ -178,6 +214,7 @@ export default function StatsScreen() {
       </View>
 
       <SideMenu visible={menuVisible} onClose={() => setMenuVisible(false)} />
+      <CalendarModal visible={calendarVisible} onClose={() => setCalendarVisible(false)} />
     </ScrollView>
   );
 }

@@ -35,8 +35,13 @@ export default function SignupScreen() {
       return;
     }
     setLoading(true);
-    await signup(name.trim(), email.trim(), password);
-    setLoading(false);
+    try {
+      await signup(name.trim(), email.trim(), password);
+    } catch {
+      // error already shown via Alert in auth-context
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

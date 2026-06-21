@@ -19,7 +19,9 @@ export default function ProfileScreen() {
     }, [])
   );
 
-  const memberSince = 'June 2026';
+  const memberSince = user?.createdAt
+    ? new Date(user.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+    : '—';
 
   return (
     <ScrollView className="flex-1 bg-bg" contentContainerClassName="pt-16 px-5 pb-16">
@@ -37,10 +39,10 @@ export default function ProfileScreen() {
         >
           <Ionicons name="person" size={36} color={accent} />
         </View>
-        <Text className="text-white text-xl font-bold">{user?.name ?? 'Peter Justine Canico'}</Text>
+        <Text className="text-white text-xl font-bold">{user?.name ?? 'Guest'}</Text>
         <View className="flex-row items-center gap-1 mt-1">
           <View className="px-2.5 py-0.5 rounded-full" style={{ backgroundColor: accent + '20' }}>
-            <Text className="text-[11px] font-bold" style={{ color: accent }}>PRO</Text>
+            <Text className="text-[11px] font-bold" style={{ color: accent }}>{user?.isPremium ? 'PREMIUM' : 'FREE'}</Text>
           </View>
         </View>
       </View>
@@ -52,15 +54,7 @@ export default function ProfileScreen() {
           <Ionicons name="mail-outline" size={18} color="#7a7f8e" />
           <View>
             <Text className="text-muted text-xs">Email</Text>
-            <Text className="text-white text-sm mt-0.5">{user?.email ?? 'peterjust1998@gmail.com'}</Text>
-          </View>
-        </View>
-
-        <View className="flex-row items-center gap-3 py-2 border-b border-border">
-          <Ionicons name="location-outline" size={18} color="#7a7f8e" />
-          <View>
-            <Text className="text-muted text-xs">Location</Text>
-            <Text className="text-white text-sm mt-0.5">Cagayan de Oro City, Philippines</Text>
+            <Text className="text-white text-sm mt-0.5">{user?.email ?? '—'}</Text>
           </View>
         </View>
 
